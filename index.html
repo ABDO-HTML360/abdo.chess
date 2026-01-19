@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>شطرنج أونلاين</title>
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+  <style>
+    body {
+      display: flex; flex-direction: column; align-items: center;
+      background: #2c3e50; color: white; font-family: sans-serif;
+    }
+    h1 {
+      margin-top: 20px; font-size: 2rem; color: #f1c40f;
+    }
+    #board { width: 400px; margin-top: 20px; }
+    .status { margin: 10px; font-size: 1.2rem; }
+    input { margin: 10px; padding: 5px; }
+  </style>
+</head>
+<body>
+  <!-- العنوان -->
+  <h1>هذه اللعبة من صنع عبد الرحمن</h1>
+
+  <h2>موقع شطرنج عبد الرحمن محمد فتحي</h2>
+  <input id="roomInput" placeholder="اكتب رقم الغرفة" />
+  <button onclick="joinRoom()">دخول الغرفة</button>
+  <div class="status" id="status">انتظار اللاعب الآخر...</div>
+  <div id="board"></div>
+
+  <!-- المكتبات من روابط خارجية -->
+  <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+
+  <script>
+    const socket = io();
+    const game = new Chess();
+    let roomId = null;
+
+    const board = Chessboard("board", {
+      draggable: true,
+      position: "start",
+      pieceTheme: "https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png",
+      onDrop: (source, target) => {
+        const move = game.move({ from: source, to: target, promotion: "q" });
+        if (move === null) return "snapback";
+        socket.emit("move", { room: roomId, move });
+        updateStatus();
+      },
+      onSnapEnd: () => board.position(game.fen())
+    });
+
+    socket.on("move", (move) => {
+      game.move(move);
+      board.position(game.fen());
+      updateStatus();
+    });
+
+    function joinRoom() {
+      roomId = document.getElementById("roomInput").value;
+      socket.emit("joinRoom", roomId);
+      document.getElementById("status").innerText = "تم الدخول للغرفة: " + roomId;
+    }
+
+    function updateStatus() {
+      let status = '';
+      let moveColor = (game.turn() === 'b') ? 'الأسود' : 'الأبيض';
+      if (game.in_checkmate()) {
+        status = `انتهت اللعبة، ${moveColor} خسر (كش مات).`;
+      } else if (game.in_draw()) {
+        status = 'انتهت اللعبة (تعادل).';
+      } else {
+        status = `دور اللاعب: ${moveColor}`;
+        if (game.in_check()) status += ' (كش!)';
+      }
+      document.getElementById("status").innerHTML = status;
+    }
+  </script>
+</body>
+</html>
